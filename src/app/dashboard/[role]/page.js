@@ -42,6 +42,25 @@ function formatLabel(value) {
     .replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
+function getStatusStyle(status) {
+  switch (status?.toLowerCase()) {
+    case "completed":
+    case "approved":
+    case "paid":
+      return "bg-green-100 text-green-700";
+
+    case "cancelled":
+    case "failed":
+      return "bg-red-100 text-red-700";
+
+    case "pending":
+      return "bg-yellow-100 text-yellow-700";
+
+    default:
+      return "bg-gray-100 text-gray-700";
+  }
+}
+
 export default function Dashboard() {
   const params = useParams();
   const pathname = usePathname();
@@ -51,6 +70,9 @@ export default function Dashboard() {
   const [role, setRole] = useState("buyer");
   const [user, setUser] = useState(null);
   const [stats, setStats] = useState(null);
+  const [orders, setOrders] = useState([]);
+  const [ordersLoading, setOrdersLoading] = useState(false);
+  const [ordersError, setOrdersError] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -83,10 +105,35 @@ export default function Dashboard() {
           return;
         }
 
+        // Existing dashboard statistics
         const result = await api(`/api/dashboard/${actualRole}`);
 
         if (active) {
           setStats(result);
+        }
+
+        // Buyer purchase history
+        if (actualRole === "buyer") {
+          setOrdersLoading(true);
+          setOrdersError("");
+
+          try {
+            const orderResult = await api("/api/orders/my");
+
+            if (active) {
+              setOrders(orderResult.orders || []);
+            }
+          } catch (orderErr) {
+            if (active) {
+              setOrdersError(
+                orderErr.message || "Unable to load purchase history."
+              );
+            }
+          } finally {
+            if (active) {
+              setOrdersLoading(false);
+            }
+          }
         }
       } catch (err) {
         if (active) {
@@ -116,8 +163,20 @@ export default function Dashboard() {
   }
 
   const links = navigation[role] || navigation.buyer;
-
   const currentPage = pathname.split("/").filter(Boolean).pop();
+
+  const totalSpent = orders.reduce(
+    (total, order) => total + Number(order.totalAmount || 0),
+    0
+  );
+
+  const pendingOrders = orders.filter(
+    (order) => order.orderStatus?.toLowerCase() === "pending"
+  ).length;
+
+  const completedOrders = orders.filter(
+    (order) => order.orderStatus?.toLowerCase() === "completed"
+  ).length;
 
   return (
     <main className="min-h-screen bg-[#FAFAF9]">
@@ -203,14 +262,7 @@ export default function Dashboard() {
           </nav>
 
           <div className="mt-10 border-t border-gray-100 pt-5">
-            <Link
-              href="/"
-              className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold text-gray-600 transition hover:bg-gray-50 hover:text-orange-600"
-            >
-              <span>⌂</span>
-              Back to Marketplace
-            </Link>
-
+          
             <button
               onClick={handleLogout}
               className="mt-2 flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-semibold text-red-600 transition hover:bg-red-50"
@@ -240,18 +292,6 @@ export default function Dashboard() {
               </p>
             </div>
 
-            <div className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-orange-100 font-bold text-orange-600">
-                {user?.name?.charAt(0)?.toUpperCase() || "U"}
-              </div>
-
-              <div className="min-w-0">
-                <p className="truncate text-sm font-bold text-gray-800">
-                  {user?.name || "User"}
-                </p>
-                <p className="text-xs capitalize text-gray-500">{role}</p>
-              </div>
-            </div>
           </div>
 
           {/* ERROR STATE */}
@@ -323,6 +363,209 @@ export default function Dashboard() {
             </div>
           ) : null}
 
+          {/* BUYER PURCHASE SUMMARY */}
+          {!loading && role === "buyer" && (
+            <div className="mt-8 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+
+              <article className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+                <p className="text-sm font-semibold text-gray-500">
+                  Total Orders
+                </p>
+                <strong className="mt-4 block text-3xl font-extrabold text-gray-900">
+                  {orders.length}
+                </strong>
+              </article>
+
+              <article className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+                <p className="text-sm font-semibold text-gray-500">
+                  Pending Orders
+                </p>
+                <strong className="mt-4 block text-3xl font-extrabold text-yellow-600">
+                  {pendingOrders}
+                </strong>
+              </article>
+
+              <article className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+                <p className="text-sm font-semibold text-gray-500">
+                  Total Purchase
+                </p>
+                <strong className="mt-4 block text-3xl font-extrabold text-orange-600">
+                  ৳{totalSpent.toLocaleString("en-BD")}
+                </strong>
+              </article>
+
+            </div>
+          )}
+
+          {/* PURCHASE HISTORY */}
+          {!loading && role === "buyer" && (
+            <section className="mt-10 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+
+              <div className="flex flex-wrap items-center justify-between gap-5 border-b border-gray-100 p-6">
+                <div>
+                  <span className="text-xs font-bold uppercase tracking-widest text-orange-600">
+                    Your Activity
+                  </span>
+
+                  <h2 className="mt-2 text-xl font-extrabold text-gray-900">
+                    Purchase History
+                  </h2>
+
+                  <p className="mt-1 text-sm text-gray-500">
+                    View your orders, products and payment status.
+                  </p>
+                </div>
+
+                <Link
+                  href="/explore"
+                  className="rounded-xl bg-orange-500 px-5 py-3 text-sm font-bold text-white transition hover:bg-orange-600"
+                >
+                  Explore Products
+                </Link>
+              </div>
+
+              {ordersLoading ? (
+                <div className="space-y-4 p-6">
+                  {[1, 2, 3].map((item) => (
+                    <div
+                      key={item}
+                      className="h-28 animate-pulse rounded-xl bg-gray-100"
+                    />
+                  ))}
+                </div>
+              ) : ordersError ? (
+                <div className="p-8 text-center">
+                  <p className="font-bold text-red-600">
+                    Unable to load purchase history
+                  </p>
+                  <p className="mt-2 text-sm text-gray-500">
+                    {ordersError}
+                  </p>
+                </div>
+              ) : orders.length === 0 ? (
+                <div className="p-12 text-center">
+                  <div className="text-5xl text-gray-300">▤</div>
+
+                  <h3 className="mt-4 text-lg font-bold text-gray-900">
+                    No Purchase History
+                  </h3>
+
+                  <p className="mt-2 text-sm text-gray-500">
+                    You haven't placed any orders yet.
+                  </p>
+
+                  <Link
+                    href="/explore"
+                    className="mt-5 inline-block rounded-xl bg-orange-500 px-5 py-3 text-sm font-bold text-white transition hover:bg-orange-600"
+                  >
+                    Start Shopping
+                  </Link>
+                </div>
+              ) : (
+                <div className="divide-y divide-gray-100">
+
+                  {orders.map((order, index) => (
+                    <article
+                      key={order._id || order.orderId || index}
+                      className="p-6 transition hover:bg-gray-50"
+                    >
+
+                      {/* ORDER HEADER */}
+                      <div className="flex flex-wrap items-start justify-between gap-4">
+                        <div>
+                          <p className="font-bold text-gray-900">
+                            Order #{String(order._id || order.orderId).slice(-8)}
+                          </p>
+
+                          <p className="mt-1 text-xs text-gray-500">
+                            {order.createdAt
+                              ? new Date(order.createdAt).toLocaleString("en-BD")
+                              : "Date unavailable"}
+                          </p>
+                        </div>
+
+                        <div className="text-right">
+                          <p className="text-xl font-extrabold text-gray-900">
+                            ৳{Number(order.totalAmount || 0).toLocaleString("en-BD")}
+                          </p>
+
+                          <span
+                            className={`mt-2 inline-block rounded-full px-3 py-1 text-xs font-bold capitalize ${getStatusStyle(
+                              order.orderStatus
+                            )}`}
+                          >
+                            {order.orderStatus || "Pending"}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* ORDERED PRODUCTS */}
+                      <div className="mt-5 rounded-xl bg-gray-50 p-4">
+                        <p className="mb-3 text-xs font-bold uppercase tracking-wider text-gray-500">
+                          Ordered Products
+                        </p>
+
+                        {order.items?.map((item, itemIndex) => (
+                          <div
+                            key={item.productId || itemIndex}
+                            className="flex flex-wrap justify-between gap-3 border-b border-gray-200 py-3 last:border-0"
+                          >
+                            <span className="text-sm font-medium text-gray-700">
+                              {item.name}
+                            </span>
+
+                            <span className="text-sm font-bold text-gray-900">
+                              ৳{Number(item.unitPrice || 0).toLocaleString("en-BD")}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* PAYMENT STATUS */}
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm text-gray-500">
+                            Payment Status:
+                          </span>
+
+                          <span
+                            className={`rounded-full px-3 py-1 text-xs font-bold capitalize ${getStatusStyle(
+                              order.paymentStatus
+                            )}`}
+                          >
+                            {order.paymentStatus || "Pending"}
+                          </span>
+                        </div>
+
+                        <span className="text-xs font-semibold text-gray-500">
+                          Currency: {order.currency || "BDT"}
+                        </span>
+                      </div>
+
+                    </article>
+                  ))}
+
+                </div>
+              )}
+
+              {/* ORDER FOOTER */}
+              {!ordersLoading && !ordersError && orders.length > 0 && (
+                <div className="border-t border-gray-100 bg-gray-50 px-6 py-4">
+                  <div className="flex flex-wrap justify-between gap-3 text-sm">
+                    <span className="font-semibold text-gray-600">
+                      {orders.length} order(s)
+                    </span>
+
+                    <span className="font-bold text-gray-900">
+                      Completed Orders: {completedOrders}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+            </section>
+          )}
+
           {/* QUICK LINKS */}
           <div className="mt-12">
             <h2 className="mb-5 text-xl font-extrabold text-gray-900">
@@ -330,6 +573,7 @@ export default function Dashboard() {
             </h2>
 
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+
               <Link
                 href="/explore"
                 className="rounded-2xl border border-gray-200 bg-white p-6 transition hover:border-orange-300 hover:shadow-lg"
@@ -387,6 +631,7 @@ export default function Dashboard() {
                   </p>
                 </Link>
               )}
+
             </div>
           </div>
 

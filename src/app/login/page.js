@@ -1,10 +1,23 @@
-
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
+
+function getDashboardPath(role) {
+  switch (role) {
+    case "admin":
+      return "/dashboard/admin";
+
+    case "seller":
+      return "/dashboard/seller";
+
+    case "buyer":
+    default:
+      return "/dashboard/buyer";
+  }
+}
 
 export default function Login() {
   const router = useRouter();
@@ -18,31 +31,57 @@ export default function Login() {
   const [busy, setBusy] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [year, setYear] = useState("2027");
+
+  useEffect(() => {
+    setYear(String(new Date().getFullYear()));
+  }, []);
 
   function change(e) {
-    setForm({ ...form, [e.target.name]: e.target.value });
+    setForm({
+      ...form,
+      [e.target.name]: e.target.value,
+    });
+  }
+
+  async function getUserRole() {
+    const session = await authClient.getSession();
+
+    if (session?.error) {
+      throw new Error(
+        session.error.message || "Session verification failed."
+      );
+    }
+
+    const role = session?.data?.user?.role || "buyer";
+
+    return getDashboardPath(role);
   }
 
   async function submit(e) {
     e.preventDefault();
+
     setBusy(true);
     setError("");
 
     try {
       const result = await authClient.signIn.email({
-        email: form.email,
+        email: form.email.trim(),
         password: form.password,
-        callbackURL: "/dashboard/buyer",
       });
 
-      if (result.error) {
-        throw new Error(result.error.message);
+      if (result?.error) {
+        throw new Error(
+          result.error.message || "Invalid email or password."
+        );
       }
 
-      router.push("/dashboard/buyer");
+      const dashboardPath = await getUserRole();
+
+      router.replace(dashboardPath);
       router.refresh();
-    } catch (e) {
-      setError(e.message || "Login failed");
+    } catch (err) {
+      setError(err.message || "Login failed. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -53,31 +92,32 @@ export default function Login() {
     setError("");
 
     try {
-      const result = await authClient.signIn.social({
-        provider: "google",
-        callbackURL: "/dashboard/buyer",
-        errorCallbackURL: "/login",
-      });
+      const frontendURL = window.location.origin;
 
-      if (result?.error) {
-        throw new Error(result.error.message);
-      }
-    } catch (e) {
-      setError(e.message || "Google login failed");
+      await authClient.signIn.social({
+        provider: "google",
+        callbackURL: `${frontendURL}/dashboard/buyer`,
+        errorCallbackURL: `${frontendURL}/login`,
+      });
+    } catch (err) {
+      setError(err.message || "Google login failed.");
       setGoogleBusy(false);
     }
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-gradient-to-br from-orange-50 via-white to-gray-100 px-4 py-12">
-
+    <main className="flex min-h-screen items-center justify-center bg-gradient-to-br from-orange-50 via-white to-gray-100 px-4 py-12">
       <div className="w-full max-w-md rounded-2xl border border-gray-100 bg-white p-7 shadow-xl shadow-gray-200/50 transition-all duration-300 hover:shadow-2xl sm:p-9">
 
         {/* Logo */}
-        <Link href="/" className="mb-8 flex items-center justify-center gap-2">
+        <Link
+          href="/"
+          className="mb-8 flex items-center justify-center gap-2"
+        >
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-500 text-xl font-black text-white">
             P
           </span>
+
           <span className="text-2xl font-extrabold tracking-tight text-gray-900">
             PixelMart<span className="text-orange-500">.</span>
           </span>
@@ -88,6 +128,7 @@ export default function Login() {
           <h1 className="text-2xl font-bold text-gray-900">
             Welcome Back!
           </h1>
+
           <p className="mt-2 text-sm text-gray-500">
             Login to continue your marketplace journey.
           </p>
@@ -97,15 +138,15 @@ export default function Login() {
         {error && (
           <div
             role="alert"
+            aria-live="polite"
             className="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600"
           >
             {error}
           </div>
         )}
 
-        {/* Login Form */}
+        {/* Email Login */}
         <form onSubmit={submit} className="space-y-5">
-
           <div>
             <label
               htmlFor="email"
@@ -167,7 +208,6 @@ export default function Login() {
             </div>
           </div>
 
-          {/* Login Button */}
           <button
             type="submit"
             disabled={busy || googleBusy}
@@ -205,12 +245,30 @@ export default function Login() {
             </>
           ) : (
             <>
-              <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
-                <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"/>
-                <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.73 7.18l7.45 5.78c4.35-4.02 7.32-9.94 7.32-17.43Z"/>
-                <path fill="#FBBC05" d="M10.53 28.59a14.5 14.5 0 0 1 0-9.18l-7.98-6.19a24 24 0 0 0 0 21.56l7.98-6.19Z"/>
-                <path fill="#34A853" d="M24 48c6.47 0 11.9-2.13 15.66-5.79l-7.45-5.78c-2.07 1.4-4.72 2.23-8.21 2.23-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"/>
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 48 48"
+                aria-hidden="true"
+              >
+                <path
+                  fill="#EA4335"
+                  d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"
+                />
+                <path
+                  fill="#4285F4"
+                  d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.73 7.18l7.45 5.78c4.35-4.02 7.32-9.94 7.32-17.43Z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M10.53 28.59a14.5 14.5 0 0 1 0-9.18l-7.98-6.19a24 24 0 0 0 0 21.56l7.98-6.19Z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M24 48c6.47 0 11.9-2.13 15.66-5.79l-7.45-5.78c-2.07 1.4-4.72 2.23-8.21 2.23-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"
+                />
               </svg>
+
               Continue with Google
             </>
           )}
@@ -218,7 +276,8 @@ export default function Login() {
 
         {/* Register */}
         <p className="mt-7 text-center text-sm text-gray-500">
-          Don't have an account?{" "}
+          Don&apos;t have an account?{" "}
+
           <Link
             href="/register"
             className="font-bold text-orange-500 transition hover:text-orange-700"
@@ -227,8 +286,9 @@ export default function Login() {
           </Link>
         </p>
 
+        {/* Footer */}
         <p className="mt-6 text-center text-xs text-gray-400">
-          © {new Date().getFullYear()} PixelMart. All rights reserved.
+          © {year} PixelMart. All rights reserved.
         </p>
 
       </div>

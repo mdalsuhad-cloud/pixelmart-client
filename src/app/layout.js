@@ -16,24 +16,55 @@ export default function RootLayout({ children }) {
 
         <main className="flex-1">{children}</main>
 
-        <footer className="border-t border-gray-200 bg-white py-10">
-          <div className="container mx-auto px-4">
-            <h2 className="mb-3 text-2xl font-bold text-orange-600">
-              ◈ PixelMart
-            </h2>
-            <div className="mb-6 flex flex-wrap gap-x-6 gap-y-3 text-sm font-medium text-gray-600">
-              <Link href="/explore" className="hover:text-orange-600">Explore</Link>
-              <Link href="/about" className="hover:text-orange-600">About</Link>
-              <Link href="/contact" className="hover:text-orange-600">Contact</Link>
-              <Link href="/privacy-policy" className="hover:text-orange-600">Privacy</Link>
-              <Link href="/terms" className="hover:text-orange-600">Terms</Link>
-            </div>
+        <footer className="border-t border-gray-200 bg-white py-4">
+            <div className="container mx-auto px-4">
 
-            <p className="border-t border-gray-100 pt-5 text-sm text-gray-400">
-              © {new Date().getFullYear()} PixelMart. All rights reserved.
-            </p>
-          </div>
-        </footer>
+              {/* FOOTER TOP ROW */}
+              <div className="flex flex-col items-center justify-between gap-5 md:flex-row">
+
+                {/* LOGO */}
+                <Link
+                    href="/"
+                    className="flex items-center gap-2 text-2xl font-extrabold tracking-tight text-gray-900"
+                  >
+                    <span className="text-3xl text-orange-600">◈</span>
+                    Pixel<span className="text-orange-600">Mart</span>
+                  </Link>
+
+                {/* FOOTER LINKS */}
+                <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-sm font-medium text-gray-600">
+                  <Link href="/explore" className="transition hover:text-orange-600">
+                    Explore
+                  </Link>
+
+                  <Link href="/about" className="transition hover:text-orange-600">
+                    About
+                  </Link>
+
+                  <Link href="/contact" className="transition hover:text-orange-600">
+                    Contact
+                  </Link>
+
+                  <Link href="/privacy-policy" className="transition hover:text-orange-600">
+                    Privacy
+                  </Link>
+
+                  <Link href="/terms" className="transition hover:text-orange-600">
+                    Terms
+                  </Link>
+                </div>
+
+              </div>
+
+              {/* COPYRIGHT BOTTOM */}
+              <div className="mt-5 border-t border-gray-100 pt-5 text-center">
+                <p className="text-sm text-gray-400">
+                  © {new Date().getFullYear()} PixelMart. All rights reserved.
+                </p>
+              </div>
+
+            </div>
+          </footer>
       </body>
     </html>
   );
