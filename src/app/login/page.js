@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from "react";
@@ -6,17 +7,19 @@ import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 
 function getDashboardPath(role) {
-  switch (role) {
-    case "admin":
-      return "/dashboard/admin";
+  const normalizedRole = String(role || "").toLowerCase();
 
-    case "seller":
-      return "/dashboard/seller";
+  const paths = {
+    admin: "/dashboard/admin",
+    seller: "/dashboard/seller",
+    buyer: "/dashboard/buyer",
+  };
 
-    case "buyer":
-    default:
-      return "/dashboard/buyer";
+  if (!paths[normalizedRole]) {
+    throw new Error("Invalid account role. Please contact administrator.");
   }
+
+  return paths[normalizedRole];
 }
 
 export default function Login() {
@@ -35,13 +38,37 @@ export default function Login() {
 
   useEffect(() => {
     setYear(String(new Date().getFullYear()));
-  }, []);
+
+    async function checkGoogleLogin() {
+      const params = new URLSearchParams(window.location.search);
+
+      if (params.get("oauth") !== "success") return;
+
+      setBusy(true);
+      setError("");
+
+      try {
+        const dashboardPath = await getUserRole();
+
+        router.replace(dashboardPath);
+        router.refresh();
+      } catch (err) {
+        setError(err.message || "Google login session failed.");
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    checkGoogleLogin();
+  }, [router]);
 
   function change(e) {
-    setForm({
-      ...form,
-      [e.target.name]: e.target.value,
-    });
+    const { name, value } = e.target;
+
+    setForm((previous) => ({
+      ...previous,
+      [name]: value,
+    }));
   }
 
   async function getUserRole() {
@@ -53,9 +80,15 @@ export default function Login() {
       );
     }
 
-    const role = session?.data?.user?.role || "buyer";
+    const user = session?.data?.user;
 
-    return getDashboardPath(role);
+    if (!user) {
+      throw new Error(
+        "Session not found. Please login again."
+      );
+    }
+
+    return getDashboardPath(user.role);
   }
 
   async function submit(e) {
@@ -96,7 +129,7 @@ export default function Login() {
 
       await authClient.signIn.social({
         provider: "google",
-        callbackURL: `${frontendURL}/dashboard/buyer`,
+        callbackURL: `${frontendURL}/login?oauth=success`,
         errorCallbackURL: `${frontendURL}/login`,
       });
     } catch (err) {
@@ -200,7 +233,7 @@ export default function Login() {
 
               <button
                 type="button"
-                onClick={() => setShowPassword(!showPassword)}
+                onClick={() => setShowPassword((previous) => !previous)}
                 className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-gray-500 transition hover:text-orange-500"
               >
                 {showPassword ? "Hide" : "Show"}
